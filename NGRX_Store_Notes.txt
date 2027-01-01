@@ -1,0 +1,175 @@
+NGRX Store Notes - Inventory Management UI
+
+1. Where NgRx is configured
+- The root app setup is in src/app/app.config.ts.
+- It uses Angular standalone providers:
+  - provideStore(reducers, { metaReducers })
+  - provideEffects([...])
+  - provideStoreDevtools({ maxAge: 25, logOnly: false })
+  - provideRouterStore()
+- This means the app is using a centralized global store instead of keeping data inside component properties only.
+
+2. Store structure
+- The root state is defined in src/app/store/index.ts.
+- AppState contains four main slices:
+  - auth
+  - products
+  - permissions
+  - roles
+
+- The reducer map is:
+  auth: authReducer
+  products: productReducer
+  permissions: permissionsReducer
+  roles: rolesReducer
+
+This is the core NgRx pattern: one global state object, separated into feature slices.
+
+3. Auth state and login flow
+- File: src/app/store/auth/auth.actions.ts
+- Actions include:
+  - login
+  - loginSuccess
+  - loginFailure
+  - logout
+  - logoutSuccess
+  - loadUser
+  - forgotPassword
+  - clearError
+
+- File: src/app/store/auth/auth.reducer.ts
+- State definition includes:
+  - user
+  - accessToken
+  - refreshToken
+  - isLoading
+  - error
+
+- Reducer logic does things like:
+  - set isLoading = true when login starts
+  - set user/accessToken/refreshToken after success
+  - reset state on logoutSuccess
+  - clear error when user requests a fresh login attempt
+
+- Selectors in src/app/store/auth/auth.selectors.ts:
+  - selectAuthState
+  - selectCurrentUser
+  - selectAccessToken
+  - selectIsAuthenticated
+  - selectAuthLoading
+  - selectAuthError
+  - selectUserRole
+
+- Example usage:
+  - LoginComponent dispatches login(...) when the user submits the form.
+  - The guard files check selectIsAuthenticated and selectCurrentUser before allowing access to pages.
+  - LayoutComponent reads currentUser$ and userRole$ and shows the logged-in user in the dashboard layout.
+
+4. Effects: async workflows
+- Effects are the place where API calls happen.
+- File: src/app/store/auth/auth.effects.ts
+- Example flow:
+  1. A component dispatches an action like login({ credentials }).
+  2. The effect listens with ofType(AuthActions.login).
+  3. The effect calls AuthService.login(...).
+  4. If the API succeeds, it dispatches loginSuccess.
+  5. The reducer updates the auth state.
+  6. Another effect listens to loginSuccess and redirects to /dashboard.
+
+- The app also uses effects for:
+  - loading saved user from local storage on app start
+  - logout API request
+  - forgot-password request
+
+- The same pattern is used for product, permissions, and roles data.
+
+5. Product state
+- File: src/app/store/product/product.actions.ts
+- Actions include loadProducts, loadProduct, createProduct, updateProduct, deleteProduct.
+
+- File: src/app/store/product/product.reducer.ts
+- ProductState includes:
+  - products
+  - selectedProduct
+  - total
+  - page
+  - limit
+  - isLoading
+  - error
+
+- Reducer behavior:
+  - before loading, set isLoading true
+  - on success, replace product list or selected product
+  - on create/update/delete success, update the list and totals
+
+- This is useful because product-related screens can read the list from store instead of passing arrays manually between components.
+
+6. Permissions state
+- File: src/app/store/permissions/permissions.actions.ts
+- Actions: loadPermissions, loadPermissionsSuccess, loadPermissionsFailure, clearPermissions
+
+- File: src/app/store/permissions/permissions.reducer.ts
+- PermissionsState includes:
+  - role
+  - permissions
+  - isLoaded
+  - error
+
+- File: src/app/store/permissions/permissions.selectors.ts
+- Selectors include:
+  - selectPermissions
+  - selectPermissionsLoaded
+  - selectUserPermissionFor(module)
+
+- This is very important in this app because the Layout component checks permissions before rendering menu items:
+  - perms['products']?.view
+  - perms['roles']?.view
+  - perms['users']?.view
+
+This means menu visibility is controlled by the centralized permission state rather than hardcoded UI logic.
+
+7. Roles state
+- File: src/app/store/roles/roles.reducer.ts
+- RolesState includes roles, selectedRole, pagination values, loading, and errors.
+- This follows the same reducer/effect/selector pattern used for products.
+
+8. How the app uses selectors in components
+- Components do not usually store data directly in local variables for global app state.
+- Instead they subscribe/select from store.
+
+Examples:
+- LoginComponent uses:
+  - loading$ = this.store.select(selectAuthLoading)
+  - error$ = this.store.select(selectAuthError)
+- LayoutComponent uses:
+  - currentUser$ = this.store.select(selectCurrentUser)
+  - userRole$ = this.store.select(selectUserRole)
+  - perms$ = this.store.select(selectPermissions)
+- Guards use store.select(...) to decide whether the current user can access a page.
+
+9. Full data flow in this app
+A typical action path:
+1. A component dispatches an action (for example login, loadProducts, loadPermissions).
+2. The action is intercepted by an effect.
+3. The effect calls a service.
+4. The service returns data from the backend.
+5. The effect dispatches a success action.
+6. The reducer updates the relevant slice of state.
+7. Selectors expose the updated state to the UI.
+8. Angular async bindings update the screen automatically.
+
+10. Why NgRx is useful in this application
+- Single source of truth for auth, products, permissions, and roles.
+- Easier to share state among many components.
+- Better for permission-based UI control.
+- Cleaner separation between API calls and state updates.
+- Redux DevTools helps inspect actions, state changes, and debugging flows.
+- Works well for a large inventory system with multiple modules.
+
+11. Important practical note
+- This app does not use one giant reducer. Instead, it uses feature slices.
+- That makes the code easier to maintain as the project grows.
+- The store is global, but it is organized by domain (auth, products, permissions, roles).
+
+Summary:
+The NgRx store in this application is used mainly to centralize authentication, product/catalog data, role data, and permission-based access control. The pattern is consistent across all modules: action -> effect -> reducer -> selector -> component UI.

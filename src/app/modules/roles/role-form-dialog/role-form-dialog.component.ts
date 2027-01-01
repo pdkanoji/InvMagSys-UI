@@ -77,7 +77,7 @@ export interface RoleFormDialogData {
                   [checked]="hasPermission(module.key, action)"
                   (change)="togglePermission(module.key, action, $event.checked)"
                 >
-                  {{ action | titlecase }}
+                  {{ permissionActionLabel(module.key, action) }}
                 </mat-checkbox>
               </div>
             </div>
@@ -233,6 +233,10 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
   hasPermission(moduleKey: string, action: PermissionAction): boolean {
     const permissions = normalizeModulePermissions(this.form.get('permissions')?.value || {});
     return !!permissions[moduleKey]?.[action];
+  }
+
+  permissionActionLabel(moduleKey: string, action: PermissionAction): string {
+    return moduleKey === 'company_logo' && action === 'edit' ? 'Upload' : action[0].toUpperCase() + action.slice(1);
   }
 
   togglePermission(moduleKey: string, action: PermissionAction, checked: boolean): void {

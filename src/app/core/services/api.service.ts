@@ -60,8 +60,11 @@ export class ApiService {
     return this.http.put<ApiResponse<T>>(`${this.baseUrl}/${endpoint}`, formData).pipe(finalize(() => this.loading.hide()));
   }
 
-  getBlob(endpoint: string): Observable<Blob> {
+  getBlob(endpoint: string, params: Record<string, unknown> = {}): Observable<Blob> {
     this.loading.show();
-    return this.http.get(`${this.baseUrl}/${endpoint}`, { responseType: 'blob' }).pipe(finalize(() => this.loading.hide()));
+    return this.http.get(`${this.baseUrl}/${endpoint}`, {
+      params: this.buildParams(params),
+      responseType: 'blob',
+    }).pipe(finalize(() => this.loading.hide()));
   }
 }

@@ -35,6 +35,7 @@ export const AVAILABLE_PERMISSION_MODULES: PermissionDefinition[] = [
   { key: 'reports', label: 'Reports', description: 'Reporting and analytics', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'users', label: 'Users', description: 'User account management', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'roles', label: 'Roles', description: 'Role management and assignment', actions: ['view', 'create', 'edit', 'delete'] },
+  { key: 'company_logo', label: 'Company Logo', description: 'Upload the company logo shown in the application layout', actions: ['edit'] },
   { key: 'audit_logs', label: 'Audit Logs', description: 'System change history', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'notifications', label: 'Notifications', description: 'Alerts and reminders', actions: ['view', 'create', 'edit', 'delete'] },
 ];

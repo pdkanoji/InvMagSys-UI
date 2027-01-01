@@ -1,14 +1,16 @@
-import { Component, OnInit, inject, HostListener } from '@angular/core';
+import { Component, OnInit, inject, HostListener, ViewChild, ElementRef } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
-import { map } from 'rxjs/operators';
+import { combineLatest, map } from 'rxjs';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { environment } from '../../../../environments/environment';
 import { selectCurrentUser, selectUserRole } from '../../../store/auth/auth.selectors';
 import { logout, loadUser } from '../../../store/auth/auth.actions';
 import { loadPermissions } from '../../../store/permissions/permissions.actions';
@@ -34,13 +36,12 @@ import { LoadingSpinnerComponent } from '../loading-spinner/loading-spinner.comp
         </button>
 
         <div class="topbar-logo" routerLink="/dashboard">
-          <div class="topbar-logo__icon">
-            <mat-icon>inventory_2</mat-icon>
+          <div *ngIf="!companyLogoUrl; else logoImg">
+            <img class="topbar-logo__image" src="images/default_logo.png" alt="Default logo" />
           </div>
-          <div class="topbar-logo__text">
-            Inventory
-            <span>Management</span>
-          </div>
+          <ng-template #logoImg>
+            <img class="topbar-logo__image" [src]="companyLogoUrl" alt="Company logo" (error)="companyLogoUrl = null" />
+          </ng-template>
         </div>
 
         <!--<div class="topbar-search">
@@ -74,10 +75,13 @@ import { LoadingSpinnerComponent } from '../loading-spinner/loading-spinner.comp
             </div>
             <mat-divider></mat-divider>
             <a mat-menu-item routerLink="/profile"><mat-icon>person_outline</mat-icon> Profile</a>
+            <button *ngIf="canUploadLogo$ | async" mat-menu-item (click)="triggerLogoUpload()"><mat-icon>image</mat-icon> Upload Logo</button>
             <button mat-menu-item (click)="onLogout()"><mat-icon>logout</mat-icon> Logout</button>
           </mat-menu>
         </div>
       </mat-toolbar>
+
+      <input #logoInput type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden (change)="onLogoSelected($event)" />
 
       <!-- ===== BODY ===== -->
       <div class="main-wrapper">
@@ -180,14 +184,22 @@ import { LoadingSpinnerComponent } from '../loading-spinner/loading-spinner.comp
   `,
 })
 export class LayoutComponent implements OnInit {
+  @ViewChild('logoInput') logoInput?: ElementRef<HTMLInputElement>;
+
   sidenavOpen = true;
   isMobile = false;
   private store = inject(Store);
   private api = inject(ApiService);
+  private snackBar = inject(MatSnackBar);
 
   currentUser$ = this.store.select(selectCurrentUser);
   userRole$ = this.store.select(selectUserRole);
   perms$ = this.store.select(selectPermissions);
+  canUploadLogo$ = combineLatest([this.currentUser$, this.perms$]).pipe(
+    map(([user, permissions]) => user?.roles?.name === 'super_admin'
+      || !!permissions['company_logo']?.edit),
+  );
+  companyLogoUrl: string | null = null;
   initials$ = this.currentUser$.pipe(
     map(u => u ? `${(u.first_name || '')[0] || ''}${(u.last_name || '')[0] || ''}`.toUpperCase() : 'U'),
   );
@@ -208,11 +220,58 @@ export class LayoutComponent implements OnInit {
     this.isMobile = window.innerWidth <= 960;
     this.sidenavOpen = !this.isMobile;
     this.updateHamburger();
+    this.currentUser$.subscribe(user => {
+      this.setCompanyLogoUrl(user?.company_logo_url || null);
+      if (!this.companyLogoUrl && user) this.loadCompanyLogo();
+    });
   }
 
   private updateHamburger(): void {
     const btn = document.querySelector<HTMLElement>('.hamburger-btn');
     if (btn) btn.style.display = this.isMobile ? 'flex' : 'none';
+  }
+
+  private loadCompanyLogo(): void {
+    this.api.get<{ company_logo_url: string | null }>('auth/company-logo').subscribe({
+      next: res => {
+        this.setCompanyLogoUrl(res?.data?.company_logo_url || null);
+      },
+      error: () => {
+        this.companyLogoUrl = null;
+      },
+    });
+  }
+
+  triggerLogoUpload(): void {
+    if (this.logoInput) {
+      this.logoInput.nativeElement.click();
+    }
+  }
+
+  onLogoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('logo', file);
+
+    this.api.postFormData<{ id: string; company_logo_url: string }>('auth/company-logo', formData).subscribe({
+      next: res => {
+        this.setCompanyLogoUrl(res?.data?.company_logo_url || null);
+        this.snackBar.open('Logo uploaded successfully', 'Close', { duration: 2000 });
+        if (input) input.value = '';
+      },
+      error: err => {
+        this.snackBar.open(err?.error?.message || 'Logo upload failed', 'Close', { duration: 2500 });
+        if (input) input.value = '';
+      },
+    });
+  }
+
+  private setCompanyLogoUrl(url: string | null): void {
+    const apiOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+    this.companyLogoUrl = url?.startsWith('/') ? `${apiOrigin}${url}` : url;
   }
 
   toggleSidenav(): void { this.sidenavOpen = !this.sidenavOpen; }

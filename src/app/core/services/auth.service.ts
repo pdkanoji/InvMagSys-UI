@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { ApiService } from './api.service';
-import { LoginRequest, LoginResponse } from '../models/auth.model';
+import { LoginRequest, LoginResponse, User } from '../models/auth.model';
 import { ApiResponse } from '../models/inventory.model';
 
 @Injectable({ providedIn: 'root' })
@@ -35,12 +35,27 @@ export class AuthService {
     return this.api.post<null>('auth/reset-password', { token, password });
   }
 
-  getProfile(): Observable<ApiResponse<unknown>> {
-    return this.api.get('auth/profile');
+  getProfile(): Observable<ApiResponse<Partial<User>>> {
+    return this.api.get<Partial<User>>('auth/profile');
   }
 
-  updateProfile(formData: FormData): Observable<ApiResponse<unknown>> {
-    return this.api.putFormData('auth/profile', formData);
+  updateProfile(formData: FormData): Observable<ApiResponse<Partial<User>>> {
+    return this.api.putFormData<Partial<User>>('auth/profile', formData).pipe(
+      tap(res => {
+        if (res.success && res.data) {
+          const storedUser = this.getStoredUser() as Partial<User> | null;
+          if (storedUser) localStorage.setItem('user', JSON.stringify({ ...storedUser, ...res.data }));
+        }
+      }),
+    );
+  }
+
+  uploadCompanyLogo(formData: FormData): Observable<ApiResponse<{ id: string; company_logo_url: string }>> {
+    return this.api.postFormData<{ id: string; company_logo_url: string }>('auth/company-logo', formData);
+  }
+
+  getCompanyLogo(): Observable<ApiResponse<{ company_logo_url: string | null }>> {
+    return this.api.get<{ company_logo_url: string | null }>('auth/company-logo');
   }
 
   changePassword(current_password: string, new_password: string): Observable<ApiResponse<null>> {

@@ -92,8 +92,8 @@ export class ReportsComponent {
     const params: Record<string, string> = {};
     if (report.hasDateFilter) {
       const { from_date, to_date } = this.filterForm.value;
-      if (from_date) params['from_date'] = new Date(from_date).toISOString().split('T')[0];
-      if (to_date) params['to_date'] = new Date(to_date).toISOString().split('T')[0];
+      if (from_date) params['from_date'] = this.formatDateParam(from_date);
+      if (to_date) params['to_date'] = this.formatDateParam(to_date);
     }
     this.api.get(report.endpoint, params).subscribe({
       next: res => { this.reportData = res.data; this.activeReport = report; },
@@ -105,11 +105,33 @@ export class ReportsComponent {
     const params: Record<string, string> = { format };
     if (report.hasDateFilter) {
       const { from_date, to_date } = this.filterForm.value;
-      if (from_date) params['from_date'] = new Date(from_date).toISOString().split('T')[0];
-      if (to_date) params['to_date'] = new Date(to_date).toISOString().split('T')[0];
+      if (from_date) params['from_date'] = this.formatDateParam(from_date);
+      if (to_date) params['to_date'] = this.formatDateParam(to_date);
     }
-    const queryString = new URLSearchParams(params).toString();
-    const url = `http://localhost:3000/api/${report.endpoint}?${queryString}`;
-    window.open(url, '_blank');
+    const extension = format === 'excel' ? 'xlsx' : 'csv';
+    const filename = `${report.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${extension}`;
+    this.api.getBlob(report.endpoint, params).subscribe({
+      next: blob => {
+        const downloadUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = filename;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      },
+      error: err => this.snackBar.open(
+        err.error?.message || `Failed to export ${report.title}`,
+        'Close',
+        { duration: 2500 },
+      ),
+    });
+  }
+
+  private formatDateParam(value: Date | string): string {
+    const date = value instanceof Date ? value : new Date(value);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 }

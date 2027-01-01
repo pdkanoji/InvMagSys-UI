@@ -417,6 +417,24 @@ textarea {
   color: white !important;
 }
 
+.topbar-logo__image {
+  display: block;
+  width: 228px;
+  height: 36px;
+  flex: 0 0 36px;
+  object-fit: contain;
+  border-radius: var(--r-md);
+}
+
+.login-logo__image {
+  display: block;
+  height: 36px;
+  flex: 0 0 36px;
+  object-fit: contain;
+  border-radius: var(--r-md);
+  padding-left: 20px;
+}
+
 .topbar-logo__text {
   font-size: var(--text-sm);
   font-weight: 700;
@@ -1022,10 +1040,11 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: var(--sp-6);
-  padding-bottom: var(--sp-6);
+  margin-bottom: var(--sp-4);
   border-bottom: 1px solid var(--neutral-200);
 }
+
+  /*padding-bottom: var(--sp-6);*/
 
 .auth-logo__icon {
   display: flex;

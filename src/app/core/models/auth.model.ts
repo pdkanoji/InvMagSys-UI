@@ -5,6 +5,7 @@ export interface User {
   last_name: string;
   phone?: string;
   avatar_url?: string;
+  company_logo_url?: string;
   role_id: string;
   is_active: boolean;
   last_login_at?: string;
